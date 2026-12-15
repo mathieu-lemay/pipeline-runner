@@ -454,3 +454,31 @@ def test_should_install_docker_client(faker: Faker, subtests: Subtests) -> None:
         )
 
         assert ctx.should_install_docker_client()
+
+
+@pytest.mark.parametrize(
+    ("step_services", "expected"),
+    [
+        (["docker"], True),
+        (["docker-2g"], True),
+        (["postgres"], False),
+        ([], False),
+    ],
+)
+def test_uses_docker_service(faker: Faker, step_services: list[str], expected: bool) -> None:
+    step = MagicMock()
+    step.name = faker.pystr()
+    step.services = step_services
+
+    pipeline_run_ctx = MagicMock()
+    pipeline_run_ctx.options.docker = False
+    pipeline_run_ctx.project_metadata.path_slug = faker.pystr()
+    pipeline_run_ctx.services = {
+        "docker": Service(),
+        "docker-2g": Service(type="docker", memory=2048),
+        "postgres": Service(image="postgres"),
+    }
+
+    ctx = StepRunContext(step=step, pipeline_ctx=pipeline_run_ctx)
+
+    assert ctx.uses_docker_service() is expected

@@ -179,7 +179,7 @@ class StepRunner(BaseStepRunner):
 
         with self._get_pause_container() as pause_container:
             try:
-                if "docker" not in self._step.services and self._docker_is_needed():
+                if not self._ctx.uses_docker_service() and self._docker_is_needed():
                     logger.debug("Docker service is needed, but wasn't requested. Adding it.")
                     self._step.services.append("docker")
 
@@ -287,7 +287,7 @@ class StepRunner(BaseStepRunner):
     def _get_step_env_vars(self) -> dict[str, str]:
         env_vars = self._get_bitbucket_env_vars()
 
-        if "docker" in self._step.services:
+        if self._ctx.uses_docker_service():
             env_vars["DOCKER_HOST"] = "tcp://localhost:2375"
 
         env_vars.update(self._ctx.pipeline_ctx.env_vars)
