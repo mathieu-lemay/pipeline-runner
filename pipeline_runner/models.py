@@ -244,6 +244,24 @@ class Pipe(BaseModel):
     pipe: str
     variables: dict[str, str | list[str]] = Field(default_factory=dict)
 
+    @field_validator("variables", mode="before")
+    @classmethod
+    def stringify_scalar_values(cls, value: Any) -> Any:  # noqa: ANN401  # pydantic expects `Any`
+        """Turn YAML numbers and booleans into the strings the pipe sees as environment variables."""
+        if not isinstance(value, dict):
+            return value
+
+        def to_str(v: Any) -> Any:  # noqa: ANN401
+            if isinstance(v, bool):
+                return "true" if v else "false"
+            if isinstance(v, int | float):
+                return str(v)
+            if isinstance(v, list):
+                return [to_str(i) for i in v]
+            return v
+
+        return {k: to_str(v) for k, v in value.items()}
+
     def as_cmd(self) -> str:
         cmd = [
             "docker",
