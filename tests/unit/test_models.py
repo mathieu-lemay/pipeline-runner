@@ -175,6 +175,31 @@ def test_pipeline_result_ok_returns_false_if_exit_code_is_not_zero() -> None:
         assert res.ok is False
 
 
+def test_pipe_variables_accept_numbers_and_booleans() -> None:
+    p = Pipe.model_validate(
+        {
+            "pipe": "foo/bar:1.2.3",
+            "variables": {
+                "MAX_AGE_DAYS": 21,
+                "RATIO": 0.5,
+                "DEBUG": True,
+                "DRY_RUN": False,
+                "NAME": "plain",
+                "PORTS": [80, "443"],
+            },
+        }
+    )
+
+    assert p.variables == {
+        "MAX_AGE_DAYS": "21",
+        "RATIO": "0.5",
+        "DEBUG": "true",
+        "DRY_RUN": "false",
+        "NAME": "plain",
+        "PORTS": ["80", "443"],
+    }
+
+
 def test_pipe_as_cmd_transforms_the_pipe_into_a_docker_command() -> None:
     p = Pipe(
         pipe="foo/bar:1.2.3",
