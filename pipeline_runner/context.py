@@ -172,8 +172,15 @@ class StepRunContext:
     def is_parallel(self) -> bool:
         return bool(self.parallel_step_count)
 
+    def uses_docker_service(self) -> bool:
+        """Whether the step runs a docker daemon service, built-in or declared with `type: docker`."""
+        services = self.pipeline_ctx.services
+        return any(
+            name == "docker" or (name in services and services[name].is_docker(name)) for name in self.step.services
+        )
+
     def should_install_docker_client(self) -> bool:
-        if "docker" not in self.step.services:
+        if not self.uses_docker_service():
             return False
 
         # PLR2004: Magic value used in comparison

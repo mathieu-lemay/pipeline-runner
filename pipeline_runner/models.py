@@ -4,7 +4,7 @@ from collections.abc import Iterator, Sequence
 from enum import Enum
 from pathlib import Path
 from string import Template
-from typing import TYPE_CHECKING, Any, Generic, SupportsIndex, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Literal, SupportsIndex, TypeVar
 from uuid import UUID, uuid4
 
 from git.repo import Repo
@@ -97,6 +97,11 @@ class Service(BaseModel):
     image: Image | None = None
     variables: dict[str, str] = Field(default_factory=dict, alias="environment")
     memory: int = 1024
+    type: Literal["docker"] | None = None
+
+    def is_docker(self, name: str) -> bool:
+        """Whether this is a docker daemon service: the built-in `docker` service, or one declared `type: docker`."""
+        return name == "docker" or self.type == "docker"
 
     @field_validator("image", mode="before")
     def convert_str_image_to_object(cls, value: Image | str) -> Image:
@@ -144,7 +149,7 @@ class Definitions(BaseModel):
                     "Using custom image for service '%s'. This is not officially supported and can lead to issues",
                     service_name,
                 )
-            elif service_name not in DEFAULT_SERVICES and service.image is None:
+            elif service_name not in DEFAULT_SERVICES and service.image is None and not service.is_docker(service_name):
                 err = PydanticCustomError(
                     "missing",
                     "Service '{service_name}' must have an image",

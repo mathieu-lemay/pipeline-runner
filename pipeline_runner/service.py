@@ -327,7 +327,7 @@ class ServiceRunnerFactory:
     ) -> ServiceRunner:
         cls: type[ServiceRunner | DockerServiceRunner]
 
-        if service_name == "docker":
+        if service_def.is_docker(service_name):
             # PLR2004: Magic value used in comparison
             # SIM108: Use ternaty operator
             if step_ctx.step.runtime_version == 3:  # noqa: PLR2004, SIM108

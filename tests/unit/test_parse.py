@@ -527,6 +527,7 @@ def test_parse_pipeline_with_env_vars() -> None:
                     },
                     "environment": {"PASSWORD": password},
                     "memory": 1024,
+                    "type": None,
                 }
             },
         },

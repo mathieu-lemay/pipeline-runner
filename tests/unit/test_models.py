@@ -135,6 +135,28 @@ def test_definitions_ensures_non_default_services_have_an_image(faker: Faker) ->
     }
 
 
+def test_definitions_accepts_docker_type_services_without_an_image() -> None:
+    spec: dict[str, Any] = {
+        "services": {"docker-2g": {"type": "docker", "memory": 2048}},
+    }
+
+    definitions = Definitions.model_validate(spec)
+
+    assert definitions.services == {"docker-2g": Service(type="docker", memory=2048)}
+
+
+@pytest.mark.parametrize(
+    ("name", "service", "expected"),
+    [
+        ("docker", Service(), True),
+        ("docker-2g", Service(type="docker"), True),
+        ("postgres", Service(image="postgres"), False),
+    ],
+)
+def test_service_is_docker(name: str, service: Service, expected: bool) -> None:
+    assert service.is_docker(name) is expected
+
+
 @pytest.mark.parametrize(("num_items", "is_valid"), [(0, False), (1, True), (2, True)])
 def test_parallel_steps_must_contain_at_least_1_item(num_items: int, is_valid: bool) -> None:
     spec: dict[str, Any] = {"steps": [{"step": {"script": []}} for _ in range(num_items)]}

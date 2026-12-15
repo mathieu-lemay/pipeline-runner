@@ -7,7 +7,7 @@ import pytest
 
 from pipeline_runner.config import Config, DockerDaemonSettings
 from pipeline_runner.models import Service
-from pipeline_runner.service import DockerServiceRunner
+from pipeline_runner.service import DockerServiceRunner, ServiceRunner, ServiceRunnerFactory
 
 
 @pytest.fixture
@@ -59,3 +59,24 @@ def test_docker_service_without_daemon_config_does_not_mount_it(
 
     assert not any(v["bind"] == "/etc/docker/daemon.json" for v in volumes.values())
     assert not (tmp_path / "project_docker_service-daemon.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "service", "expected"),
+    [
+        ("docker", Service(), DockerServiceRunner),
+        ("docker-2g", Service(type="docker", memory=2048), DockerServiceRunner),
+        ("postgres", Service(image="postgres"), ServiceRunner),
+    ],
+)
+def test_service_runner_factory_runs_docker_type_services_as_docker_daemons(
+    name: str, service: Service, expected: type[ServiceRunner]
+) -> None:
+    step_ctx = Mock()
+    step_ctx.step.runtime_version = 2
+
+    runner = ServiceRunnerFactory.get(
+        MagicMock(), step_ctx, name, service, "network", "shared-volume", "project", "/cache"
+    )
+
+    assert type(runner) is expected
