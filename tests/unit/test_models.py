@@ -1,4 +1,5 @@
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -11,6 +12,7 @@ from pydantic import ValidationError
 from pipeline_runner import utils
 from pipeline_runner.config import Config
 from pipeline_runner.models import (
+    Agent,
     Artifacts,
     AwsCredentials,
     Cache,
@@ -173,6 +175,45 @@ def test_pipeline_result_ok_returns_false_if_exit_code_is_not_zero() -> None:
         res = PipelineResult(1, build_number, pipeline_uuid)
 
         assert res.ok is False
+
+
+def test_step_accepts_agent_script_entries() -> None:
+    spec: dict[str, Any] = {
+        "definitions": {"agents": {"review-agent": {"provider": "claude", "prompt": "Review the PR."}}},
+        "steps": [
+            {
+                "step": {
+                    "script": ["echo before", {"agent": "review-agent"}, "echo after"],
+                    "after-script": [{"agent": "review-agent"}],
+                },
+            },
+        ],
+    }
+
+    Definitions.model_validate(spec["definitions"])
+    step = Step.model_validate(spec["steps"][0]["step"])
+
+    assert step.script == ["echo before", Agent(agent="review-agent"), "echo after"]
+    assert step.after_script == [Agent(agent="review-agent")]
+
+
+def test_agent_as_cmd_warns_that_the_agent_is_skipped() -> None:
+    assert Agent(agent="review-agent").as_cmd() == (
+        "echo 'pipeline-runner: skipping agent '\"'\"'review-agent'\"'\"': agents only run on Bitbucket Pipelines' >&2"
+    )
+
+
+def test_agent_as_cmd_prints_the_warning_to_stderr_and_succeeds() -> None:
+    res = subprocess.run(  # noqa: S603
+        ["/bin/sh", "-ec", Agent(agent="it's-an-agent").as_cmd()],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert res.returncode == 0
+    assert res.stdout == ""
+    assert res.stderr == "pipeline-runner: skipping agent 'it's-an-agent': agents only run on Bitbucket Pipelines\n"
 
 
 def test_pipe_as_cmd_transforms_the_pipe_into_a_docker_command() -> None:

@@ -1,5 +1,6 @@
 import logging
 import os.path
+import shlex
 from collections.abc import Iterator, Sequence
 from enum import Enum
 from pathlib import Path
@@ -314,6 +315,23 @@ class Pipe(BaseModel):
         return self.pipe
 
 
+class Agent(BaseModel):
+    """A script entry that runs one of `definitions.agents` (Bitbucket Agentic Pipelines).
+
+    The agent runtime only exists on Bitbucket, so running the entry locally prints a warning and
+    the script continues with its next entry.
+    """
+
+    agent: str
+
+    def as_cmd(self) -> str:
+        message = f"pipeline-runner: skipping agent '{self.agent}': agents only run on Bitbucket Pipelines"
+        return f"echo {shlex.quote(message)} >&2"
+
+
+ScriptEntry = str | Pipe | Agent
+
+
 class Artifacts(BaseModel):
     download: bool = True
     paths: list[str] = Field(default_factory=list)
@@ -329,12 +347,12 @@ class Artifacts(BaseModel):
 
 class Step(BaseModel):
     name: str = "<unnamed>"
-    script: list[str | Pipe]
+    script: list[ScriptEntry]
     image: Image | None = None
     caches: list[str] = Field(default_factory=list)
     services: list[str] = Field(default_factory=list)
     artifacts: Artifacts = Field(default_factory=Artifacts)
-    after_script: list[str | Pipe] = Field(default_factory=list, alias="after-script")
+    after_script: list[ScriptEntry] = Field(default_factory=list, alias="after-script")
     size: StepSize | None = None
     clone_settings: CloneSettings = Field(default_factory=CloneSettings.empty, alias="clone")
     deployment: str | None = None
