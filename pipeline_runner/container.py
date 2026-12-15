@@ -27,7 +27,7 @@ import pipeline_runner
 from pipeline_runner.context import StepRunContext
 
 from .config import ATLASSIAN_DOCKER_CLI_VERSION, config
-from .models import AwsCredentials, Image, Pipe
+from .models import Agent, AwsCredentials, Image, Pipe, ScriptEntry
 from .oidc import get_step_oidc_token
 from .utils import escape_shell_string, stringify, wrap_in_shell
 
@@ -37,7 +37,7 @@ ESCAPED_GROUP_SEPARATOR = f"\\x{_group_separator:02x}"
 
 logger = logging.getLogger(__name__)
 
-PipelineScript = Sequence[str | Pipe]
+PipelineScript = Sequence[ScriptEntry]
 
 
 class ContainerRunner:
@@ -110,7 +110,7 @@ class ContainerRunner:
 
     def run_script(
         self,
-        script: Sequence[str | Pipe],
+        script: Sequence[ScriptEntry],
         user: int | str | None = None,
         env: dict[str, Any] | None = None,
         *,
@@ -394,7 +394,7 @@ class ContainerScriptRunnerWithExecTime(ContainerScriptRunner):
     def __init__(
         self,
         container: Container,
-        script: Sequence[str | Pipe],
+        script: Sequence[ScriptEntry],
         output_logger: Logger | None = None,
         user: int | str | None = None,
         env: dict[str, Any] | None = None,
@@ -434,7 +434,7 @@ class ContainerScriptRunnerFactory:
     @staticmethod
     def get(
         container: Container,
-        script: Sequence[str | Pipe],
+        script: Sequence[ScriptEntry],
         output_logger: Logger | None = None,
         user: int | str | None = None,
         env: dict[str, Any] | None = None,
@@ -454,7 +454,7 @@ class RemoteActionManager:
         self._container = container
 
     def get_actions(self) -> list[RunAction]:
-        entries = [e.as_cmd() if isinstance(e, Pipe) else e.strip() for e in self._pipeline_script]
+        entries = [e.as_cmd() if isinstance(e, Pipe | Agent) else e.strip() for e in self._pipeline_script]
 
         actions: list[RunAction] = []
         current: list[str] = []
@@ -502,8 +502,8 @@ class RemoteActionManager:
 
         return '\nprintf "\\n"\n'.join(line for line in script_lines if line)
 
-    def _add_trace_to_script_line(self, line: str | Pipe) -> str | None:
-        line = line.as_cmd() if isinstance(line, Pipe) else line.strip()
+    def _add_trace_to_script_line(self, line: ScriptEntry) -> str | None:
+        line = line.as_cmd() if isinstance(line, Pipe | Agent) else line.strip()
 
         if not line:
             return None
